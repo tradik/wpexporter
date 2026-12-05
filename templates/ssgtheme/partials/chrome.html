@@ -61,8 +61,12 @@
          to "denied", and when a cookie-consent banner is present its signal()
          flips analytics_storage (and the ad_* signals) to "granted" once the
          visitor accepts. Without a banner, GA runs in the (cookieless) denied
-         default until you grant consent some other way. */}}
-    {{ with .Ctx.Vars.gtag }}
+         default until you grant consent some other way.
+
+         An ID still holding its placeholder ("G-XXXXXXXXXX") counts as unset:
+         the config can carry the slot without the site requesting a tag that
+         does not exist (#89). */}}
+    {{ with .Ctx.Vars.gtag }}{{ if not (contains . "XXXX") }}
     <script async src="https://www.googletagmanager.com/gtag/js?id={{ . }}"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -76,7 +80,7 @@
       });
       gtag('config', '{{ . }}');
     </script>
-    {{ end }}
+    {{ end }}{{ end }}
 
     {{/* Google Tag Manager — rendered only when variables.gtm_id is set, the
          same convention as variables.gtag above (#101). The container ID used to
@@ -101,8 +105,10 @@
          than script, so a conditional attribute leaves the {{if}} branches in
          different contexts and the template is rejected outright. A shared
          {{define}} cannot bridge it either — one block cannot be escaped two
-         ways. */}}
-    {{ with .Ctx.Vars.gtm_id }}
+         ways.
+
+         The same placeholder rule as gtag applies: "GTM-XXXXXXX" loads nothing. */}}
+    {{ with .Ctx.Vars.gtm_id }}{{ if not (contains . "XXXX") }}
     {{ if $.Ctx.Vars.cookie_consent }}
     <script type="text/plain" data-consent-category="analytics">
       (function (w, d, s, l, i) {
@@ -122,7 +128,7 @@
       })(window, document, 'script', 'dataLayer', '{{ . }}');
     </script>
     {{ end }}
-    {{ end }}
+    {{ end }}{{ end }}
     {{/* Apply the stored colour scheme before paint so the page never flashes. */}}
     <script>
       (function () {

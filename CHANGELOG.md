@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Documentation site: `robots.txt` no longer appears in Google results.**
+  `/robots.txt` and `/llms.txt` are now served with `X-Robots-Tag: noindex`, so
+  they drop out of search results. Crawlers and agents still read them (#89).
+
+### Changed
+- **Documentation site: GTM and GA4 slots, still inactive.** `docs-site.yaml`
+  now has `gtm_id` and `gtag` set to placeholders. The bundled theme treats an
+  ID containing `XXXX` as unset, so the site still loads no tag and needs no
+  consent banner. Cloudflare Web Analytics stays the source of visit numbers,
+  and the README now says so (#89).
+
 ## [1.9.0] - 2026-11-14
 
 ### Added

@@ -95,6 +95,12 @@ The three tools are also installed as standalone binaries, which behave identica
 Every guide lives in [docs/](docs/) and is published at
 **[wpexporter.tradik.com](https://wpexporter.tradik.com/)** on each push.
 
+Visit numbers for the site come from Cloudflare Web Analytics, which is cookieless
+and set on the Pages project. `docs-site.yaml` carries GTM and GA4 slots as
+placeholders (`GTM-XXXXXXX`, `G-XXXXXXXXXX`); the theme loads nothing while they
+hold placeholders. When a real ID goes in, add a consent banner in the same
+change; the comment next to the slots says how.
+
 | Guide | What it covers |
 |---|---|
 | [Installation](docs/INSTALL.md) | Homebrew, Snap, Docker, `go install`, from source |
