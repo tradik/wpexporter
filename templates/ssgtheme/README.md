@@ -87,10 +87,16 @@ hard-codes a font size.
 
 ## Analytics
 
-None. The site sets neither `variables.gtag` nor `variables.gtm_id`, so no
-analytics loads and no consent banner is required. The theme still supports both
-— it renders them Consent-Mode-v2-aware, defaulting every storage type to denied
-— if that ever changes.
+None loads today. `docs-site.yaml` sets `variables.gtm_id` and `variables.gtag`
+to placeholders (`GTM-XXXXXXX`, `G-XXXXXXXXXX`), and the theme treats any ID that
+contains `XXXX` as unset, so the page requests no tag and needs no consent
+banner. Visit numbers come from Cloudflare Web Analytics (cookieless, configured
+on the Pages project).
+
+A real ID loads its tag. gtag starts in Consent Mode v2 with every storage type
+denied. The GTM loader waits for "analytics" consent when `variables.cookie_consent`
+is set, and runs straight away when it is not, so set the banner in the same
+change as the ID.
 
 ## Template contract
 
