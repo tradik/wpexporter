@@ -87,6 +87,7 @@ wpexportjson export --config config.yaml
 <tr><td><code>--no-tags</code></td><td>Skip exporting tags</td><td><code>false</code></td></tr>
 <tr><td><code>--no-menus</code></td><td>Skip exporting navigation menus (they need authentication — see the navigation menus guide)</td><td><code>false</code></td></tr>
 <tr><td><code>--no-comments</code></td><td>Skip exporting reader comments</td><td><code>false</code></td></tr>
+<tr><td><code>--anonymous-comments</code></td><td>Leave commenters' names, URLs and avatars out of the export; the WordPress user id (<code>author_id</code>) is kept. Over REST the fields are not requested at all</td><td><code>false</code></td></tr>
 <tr><td><code>--path-filter</code></td><td>Filter posts/pages by URL path pattern (e.g., /fr/arts/)</td><td>-</td></tr>
 <tr><td><code>--flat-html</code></td><td>Convert HTML to Markdown (Bricks Builder, Elementor support)</td><td><code>false</code></td></tr>
 <tr><td><code>--basic-html</code></td><td>Clean HTML to basic elements (tables, lists, links - for Shopify)</td><td><code>false</code></td></tr>

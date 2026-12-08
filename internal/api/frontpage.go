@@ -26,7 +26,6 @@ package api
 // worked out, which a consumer can tell apart from "there is no posts page".
 
 import (
-	"encoding/json"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -153,7 +152,7 @@ func (c *Client) pageByID(id int) (models.WordPressPost, bool) {
 	}
 
 	var page models.WordPressPost
-	if err := json.Unmarshal(resp.Body(), &page); err != nil {
+	if err := c.decodeJSON(resp, &page); err != nil {
 		return models.WordPressPost{}, false
 	}
 

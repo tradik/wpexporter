@@ -7,6 +7,7 @@ import (
 
 	"github.com/tradik/wpexporter/internal/api"
 	"github.com/tradik/wpexporter/internal/config"
+	"github.com/tradik/wpexporter/pkg/models"
 )
 
 // newCommentsServer answers one page of comments, then nothing.
@@ -102,5 +103,26 @@ func TestFetchCommentsDisabledSiteSaysSo(t *testing.T) {
 
 	if comments := fetchComments(newCommentsAPIClient(t, server.URL), &config.Config{}); comments != nil {
 		t.Fatalf("a disabled comment system yields nothing, got %+v", comments)
+	}
+}
+
+// namedComments is a source that reads the names along with the comments, as
+// the database does.
+type namedComments struct{}
+
+func (namedComments) GetComments() ([]models.WordPressComment, error) {
+	return []models.WordPressComment{{ID: 5, AuthorID: 3, Author: "Jan", AuthorURL: "https://jan.test"}}, nil
+}
+
+// TestFetchCommentsAnonymous: --anonymous-comments holds for every source, not
+// only the REST client that never asked for the names (#92).
+func TestFetchCommentsAnonymous(t *testing.T) {
+	comments := fetchComments(namedComments{}, &config.Config{AnonymousComments: true})
+
+	if len(comments) != 1 || comments[0].Author != "" || comments[0].AuthorURL != "" {
+		t.Fatalf("expected one comment without a name, got %+v", comments)
+	}
+	if comments[0].AuthorID != 3 {
+		t.Fatalf("the user id must survive, got %+v", comments[0])
 	}
 }

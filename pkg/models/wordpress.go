@@ -304,7 +304,11 @@ type WordPressComment struct {
 	Parent int `json:"parent"`
 	// PostURL is the commented page's address, root-relativized with
 	// --link-style root exactly like the post's own link.
-	PostURL      string        `json:"post_url,omitempty"`
+	PostURL string `json:"post_url,omitempty"`
+	// AuthorID is the commenter's WordPress user id, 0 for a guest. It is what
+	// tells the site owner's replies from readers': a display name changes, and
+	// a reader can type anybody's (#92).
+	AuthorID     int           `json:"author_id"`
 	Author       string        `json:"author"`
 	AuthorURL    string        `json:"author_url,omitempty"`
 	AuthorAvatar string        `json:"author_avatar,omitempty"`
@@ -315,6 +319,13 @@ type WordPressComment struct {
 	Status  string `json:"status"`
 	Type    string `json:"type,omitempty"`
 	Link    string `json:"link,omitempty"`
+}
+
+// Anonymize removes what says who a commenter is — the name, the address and
+// the avatar — and keeps the user id, which names an account rather than a
+// person (--anonymous-comments, #92).
+func (c *WordPressComment) Anonymize() {
+	c.Author, c.AuthorURL, c.AuthorAvatar = "", "", ""
 }
 
 // RenderedContent represents rendered WordPress content

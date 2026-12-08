@@ -159,8 +159,12 @@ type pager struct {
 }
 
 // check refuses a page whose records are those of the page before. Its records
-// are not kept.
+// are not kept. A page with no records repeats nothing: two of them in a row
+// are two pages the site hid, not a site that ignores ?page= (#93).
 func (p *pager) check(page int, ids []int, fetched int) error {
+	if len(ids) == 0 {
+		return nil
+	}
 	if p.previous != nil && slices.Equal(ids, p.previous) {
 		return &PartialError{Endpoint: p.endpoint, Page: page, Fetched: fetched, Err: errPageRepeated}
 	}
@@ -195,6 +199,19 @@ func take[T any](p *pager, all *[]T, items []T, id func(T) int, page, totalPages
 	}
 	*all = append(*all, items...)
 	return p.done(page, totalPages, len(*all))
+}
+
+// emptyEnds reports whether a page with no records is the end of the walk.
+//
+// WordPress pages a collection first and only then drops the records the
+// requester may not read — a comment on a private post, a post behind a
+// password — while X-WP-TotalPages still counts them. A page can therefore
+// arrive short, or empty, with thousands of pages behind it, and a walk that
+// took that for the end stopped in the middle without an error (#93). So when
+// the site states its page count, only that count ends the walk; an empty page
+// is the end only for a site that states none.
+func emptyEnds(records, totalPages int) bool {
+	return records == 0 && totalPages == 0
 }
 
 // pageCount reads X-WP-TotalPages; 0 when the site did not say.

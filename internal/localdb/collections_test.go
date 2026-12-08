@@ -124,6 +124,8 @@ func TestComments(t *testing.T) {
 	assert.Equal(t, "https://example.com/2024/05/hello-world/", c.PostURL)
 	assert.Equal(t, "https://example.com/2024/05/hello-world/#comment-100", c.Link)
 	assert.Equal(t, 100, comments[1].Parent)
+	assert.Equal(t, 0, c.AuthorID, "a guest has no account")
+	assert.Equal(t, 1, comments[1].AuthorID, "the reply was written by user 1")
 }
 
 func TestMenus(t *testing.T) {

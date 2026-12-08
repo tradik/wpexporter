@@ -36,9 +36,11 @@ const commentsPerPage = 100
 // field, so a public read leaves it empty — the collection lists approved
 // comments only, which is what defaultCommentStatus records.
 type restComment struct {
-	ID         int                  `json:"id"`
-	Post       int                  `json:"post"`
-	Parent     int                  `json:"parent"`
+	ID     int `json:"id"`
+	Post   int `json:"post"`
+	Parent int `json:"parent"`
+	// Author is the commenter's WordPress user id, 0 for a guest.
+	Author     int                  `json:"author"`
 	AuthorName string               `json:"author_name"`
 	AuthorURL  string               `json:"author_url"`
 	Date       models.WordPressTime `json:"date"`
@@ -54,13 +56,43 @@ type restComment struct {
 // lists approved comments to the public.
 const defaultCommentStatus = "approved"
 
+// commenterIdentity are the REST fields that say who a commenter is. With
+// --anonymous-comments they are not requested at all, so the names never leave
+// the site, let alone reach the cache or the export (#92).
+var commenterIdentity = []string{"author_name", "author_url", "author_avatar_urls"}
+
+// commentFields is the `_fields=` parameter for the comment walk.
+func (c *Client) commentFields() string {
+	if c.config.AnonymousComments {
+		return fieldsParam(fieldNames[restComment](), commenterIdentity...)
+	}
+
+	return fieldsOf[restComment]()
+}
+
+// commentsCacheKey keeps anonymous and attributed walks apart, so a cache
+// filled by one is never served to the other.
+func (c *Client) commentsCacheKey() string {
+	if c.config.AnonymousComments {
+		return cache.GenerateAPIKey("comments_anonymous", 0)
+	}
+
+	return cache.GenerateAPIKey("comments", 0)
+}
+
 // GetComments retrieves every comment the site publishes, oldest first so a
 // reply never precedes the comment it answers when the export is replayed.
+//
+// The walk ends on the page count the site states. WordPress drops the comments
+// a visitor may not read — those on private, protected or trashed posts — after
+// it has cut the page, so short and empty pages occur long before the end, and
+// a walk that stopped at the first one lost every comment after it (#93). Only
+// a site that states no page count is still read until a short page.
 //
 // It returns ErrCommentsNotAccessible when the route is switched off or gated,
 // which some installations do; the export then continues without comments.
 func (c *Client) GetComments() ([]models.WordPressComment, error) {
-	cacheKey := cache.GenerateAPIKey("comments", 0)
+	cacheKey := c.commentsCacheKey()
 
 	var cachedComments []models.WordPressComment
 	if c.getFromCache(cacheKey, &cachedComments) {
@@ -79,7 +111,7 @@ func (c *Client) GetComments() ([]models.WordPressComment, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(batch) == 0 {
+		if emptyEnds(len(batch), pages) {
 			break
 		}
 
@@ -87,7 +119,7 @@ func (c *Client) GetComments() ([]models.WordPressComment, error) {
 		if err != nil {
 			return all, err
 		}
-		if last || len(batch) < commentsPerPage {
+		if last || (pages == 0 && len(batch) < commentsPerPage) {
 			break
 		}
 	}
@@ -103,9 +135,14 @@ func (c *Client) GetComments() ([]models.WordPressComment, error) {
 
 // fetchCommentsPage reads one page of the comment collection, and the page
 // count the site states.
+//
+// The order is by id, not by date: comments imported in bulk share a date, and
+// equal sort keys leave the database free to order them differently on each
+// request, so pages could repeat some comments and skip others (#93). The id is
+// unique, and it is creation order — the order a thread is rebuilt in.
 func (c *Client) fetchCommentsPage(page int) ([]models.WordPressComment, int, error) {
-	url := fmt.Sprintf("%s/comments?page=%d&per_page=%d&order=asc&orderby=date",
-		c.baseURL, page, commentsPerPage)
+	url := fmt.Sprintf("%s/comments?page=%d&per_page=%d&order=asc&orderby=id&%s",
+		c.baseURL, page, commentsPerPage, c.commentFields())
 
 	resp, err := c.httpClient.R().Get(url)
 	if err != nil {
@@ -124,13 +161,18 @@ func (c *Client) fetchCommentsPage(page int) ([]models.WordPressComment, int, er
 	}
 
 	var restComments []restComment
-	if err := json.Unmarshal(resp.Body(), &restComments); err != nil {
+	if err := c.decodeJSON(resp, &restComments); err != nil {
 		return nil, 0, fmt.Errorf("failed to parse comments response: %w", err)
 	}
 
 	comments := make([]models.WordPressComment, 0, len(restComments))
 	for _, rc := range restComments {
-		comments = append(comments, rc.toModel())
+		comment := rc.toModel()
+		if c.config.AnonymousComments {
+			// A WordPress older than `_fields` answers in full all the same.
+			comment.Anonymize()
+		}
+		comments = append(comments, comment)
 	}
 
 	return comments, pageCount(resp.Header()), nil
@@ -161,6 +203,7 @@ func (rc restComment) toModel() models.WordPressComment {
 		ID:           rc.ID,
 		Post:         rc.Post,
 		Parent:       rc.Parent,
+		AuthorID:     rc.Author,
 		Author:       rc.AuthorName,
 		AuthorURL:    rc.AuthorURL,
 		AuthorAvatar: largestAvatar(rc.AvatarURLs),

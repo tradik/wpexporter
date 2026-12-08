@@ -22,7 +22,6 @@ package api
 // prices are missing".
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -130,9 +129,11 @@ func (c *Client) walkStoreAPI(path string) ([]models.WooCommerceProduct, string,
 		c.recordStated(CollectionProducts, total)
 		c.spendBudget(len(all) - before)
 
-		// A short page is the last one, and a budget already spent means the
-		// operator asked for a preview rather than a catalog (#62).
-		if last || len(batch) < perPage || (budget > 0 && len(all) >= budget) {
+		// The page count the site states ends the walk. A short page ends it
+		// only when the site states none: a collection filtered after it was
+		// paged serves short pages before its end (#93). A budget already
+		// spent means the operator asked for a preview, not a catalog (#62).
+		if last || (pages == 0 && len(batch) < perPage) || (budget > 0 && len(all) >= budget) {
 			break
 		}
 	}
@@ -153,7 +154,7 @@ func (c *Client) storeProductPage(route string, page, perPage int) ([]models.Woo
 	}
 
 	var records []storeProduct
-	if err := json.Unmarshal(resp.Body(), &records); err != nil || len(records) == 0 {
+	if err := c.decodeJSON(resp, &records); err != nil || len(records) == 0 {
 		return nil, 0, 0, false
 	}
 

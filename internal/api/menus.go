@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"sort"
@@ -111,7 +110,7 @@ func (c *Client) fetchMenuDefinitions() ([]restMenu, error) {
 	}
 
 	var menus []restMenu
-	if err := json.Unmarshal(resp.Body(), &menus); err != nil {
+	if err := c.decodeJSON(resp, &menus); err != nil {
 		return nil, fmt.Errorf("failed to parse menus response: %w", err)
 	}
 
@@ -136,7 +135,7 @@ func (c *Client) fetchMenuItems(menuID int) ([]models.WordPressMenuItem, error) 
 	}
 
 	var restItems []restMenuItem
-	if err := json.Unmarshal(resp.Body(), &restItems); err != nil {
+	if err := c.decodeJSON(resp, &restItems); err != nil {
 		return nil, fmt.Errorf("failed to parse items for menu %d: %w", menuID, err)
 	}
 

@@ -47,6 +47,10 @@ type Client struct {
 	// unreadSitemaps names the index children --max-sitemap-documents kept this
 	// run from reading, so a bounded inventory says what it left out.
 	unreadSitemaps []string
+	// prefixedURL is the first address whose document had output printed in
+	// front of it, so the run can say so once (#92).
+	prefixedURL string
+	prefixMu    sync.Mutex
 }
 
 // NewClient creates a new WordPress API client
@@ -297,7 +301,7 @@ func (c *Client) fetchAPIRootInfo() (models.SiteInfo, error) {
 	}
 
 	var root apiRootInfo
-	if err := json.Unmarshal(resp.Body(), &root); err != nil {
+	if err := c.decodeJSON(resp, &root); err != nil {
 		return models.SiteInfo{}, &UnansweredError{
 			Endpoint: siteInfoEndpoint,
 			Status:   resp.StatusCode(),
@@ -334,7 +338,7 @@ func (c *Client) mergeSettingsInfo(siteInfo *models.SiteInfo) siteSettings {
 	}
 
 	var settings siteSettings
-	if err := json.Unmarshal(resp.Body(), &settings); err != nil {
+	if err := c.decodeJSON(resp, &settings); err != nil {
 		return siteSettings{}
 	}
 
@@ -469,11 +473,11 @@ func (c *Client) GetProducts() ([]models.WooCommerceProduct, error) {
 		}
 
 		var products []models.WooCommerceProduct
-		if err := json.Unmarshal(resp.Body(), &products); err != nil {
+		if err := c.decodeJSON(resp, &products); err != nil {
 			return allProducts, fmt.Errorf("failed to parse WooCommerce products page %d: %w", page, err)
 		}
 
-		if len(products) == 0 {
+		if emptyEnds(len(products), pageCount(resp.Header())) {
 			break
 		}
 
@@ -561,7 +565,7 @@ func (c *Client) GetMedia() ([]models.WordPressMedia, error) {
 			c.applyRateLimit()
 		}
 
-		resp, err := c.fetchCollection("media", fmt.Sprintf("page=%d&per_page=%d", page, perPage))
+		resp, err := c.fetchCollection("media", fmt.Sprintf("page=%d&per_page=%d&%s", page, perPage, fieldsOf[models.WordPressMedia]()))
 		if err != nil {
 			return allMedia, &PartialError{Endpoint: "media", Page: page, Fetched: len(allMedia), Err: err}
 		}
@@ -586,7 +590,7 @@ func (c *Client) GetMedia() ([]models.WordPressMedia, error) {
 		c.recordStated(CollectionMedia, collectionTotal(resp.Header().Get(totalHeader)))
 
 		var media []models.WordPressMedia
-		if err := json.Unmarshal(resp.Body(), &media); err != nil {
+		if err := c.decodeJSON(resp, &media); err != nil {
 			return allMedia, &PartialError{
 				Endpoint: "media",
 				Page:     page,
@@ -595,7 +599,7 @@ func (c *Client) GetMedia() ([]models.WordPressMedia, error) {
 			}
 		}
 
-		if len(media) == 0 {
+		if emptyEnds(len(media), pageCount(resp.Header())) {
 			break
 		}
 
@@ -647,7 +651,7 @@ func (c *Client) GetCategories() ([]models.WordPressCategory, error) {
 			c.applyRateLimit()
 		}
 
-		resp, err := c.fetchCollection("categories", fmt.Sprintf("page=%d&per_page=%d", page, perPage))
+		resp, err := c.fetchCollection("categories", fmt.Sprintf("page=%d&per_page=%d&%s", page, perPage, fieldsOf[models.WordPressCategory]()))
 		if err != nil {
 			return allCategories, &PartialError{Endpoint: "categories", Page: page, Fetched: len(allCategories), Err: err}
 		}
@@ -669,7 +673,7 @@ func (c *Client) GetCategories() ([]models.WordPressCategory, error) {
 		}
 
 		var categories []models.WordPressCategory
-		if err := json.Unmarshal(resp.Body(), &categories); err != nil {
+		if err := c.decodeJSON(resp, &categories); err != nil {
 			return allCategories, &PartialError{
 				Endpoint: "categories",
 				Page:     page,
@@ -678,7 +682,7 @@ func (c *Client) GetCategories() ([]models.WordPressCategory, error) {
 			}
 		}
 
-		if len(categories) == 0 {
+		if emptyEnds(len(categories), pageCount(resp.Header())) {
 			break
 		}
 
@@ -719,7 +723,7 @@ func (c *Client) GetTags() ([]models.WordPressTag, error) {
 			c.applyRateLimit()
 		}
 
-		resp, err := c.fetchCollection("tags", fmt.Sprintf("page=%d&per_page=%d", page, perPage))
+		resp, err := c.fetchCollection("tags", fmt.Sprintf("page=%d&per_page=%d&%s", page, perPage, fieldsOf[models.WordPressTag]()))
 		if err != nil {
 			return allTags, &PartialError{Endpoint: "tags", Page: page, Fetched: len(allTags), Err: err}
 		}
@@ -741,7 +745,7 @@ func (c *Client) GetTags() ([]models.WordPressTag, error) {
 		}
 
 		var tags []models.WordPressTag
-		if err := json.Unmarshal(resp.Body(), &tags); err != nil {
+		if err := c.decodeJSON(resp, &tags); err != nil {
 			return allTags, &PartialError{
 				Endpoint: "tags",
 				Page:     page,
@@ -750,7 +754,7 @@ func (c *Client) GetTags() ([]models.WordPressTag, error) {
 			}
 		}
 
-		if len(tags) == 0 {
+		if emptyEnds(len(tags), pageCount(resp.Header())) {
 			break
 		}
 
@@ -791,7 +795,7 @@ func (c *Client) GetUsers() ([]models.WordPressUser, error) {
 			c.applyRateLimit()
 		}
 
-		resp, err := c.fetchCollection("users", fmt.Sprintf("page=%d&per_page=%d", page, perPage))
+		resp, err := c.fetchCollection("users", fmt.Sprintf("page=%d&per_page=%d&%s", page, perPage, fieldsOf[models.WordPressUser]()))
 		if err != nil {
 			return allUsers, &PartialError{Endpoint: "users", Page: page, Fetched: len(allUsers), Err: err}
 		}
@@ -813,7 +817,7 @@ func (c *Client) GetUsers() ([]models.WordPressUser, error) {
 		}
 
 		var users []models.WordPressUser
-		if err := json.Unmarshal(resp.Body(), &users); err != nil {
+		if err := c.decodeJSON(resp, &users); err != nil {
 			return allUsers, &PartialError{
 				Endpoint: "users",
 				Page:     page,
@@ -822,7 +826,7 @@ func (c *Client) GetUsers() ([]models.WordPressUser, error) {
 			}
 		}
 
-		if len(users) == 0 {
+		if emptyEnds(len(users), pageCount(resp.Header())) {
 			break
 		}
 
@@ -860,7 +864,7 @@ func (c *Client) GetPostByID(id int) (*models.WordPressPost, error) {
 	}
 
 	var post models.WordPressPost
-	if err := json.Unmarshal(resp.Body(), &post); err != nil {
+	if err := c.decodeJSON(resp, &post); err != nil {
 		return nil, fmt.Errorf("failed to parse post response: %w", err)
 	}
 
@@ -885,7 +889,7 @@ func (c *Client) GetPageByID(id int) (*models.WordPressPost, error) {
 	}
 
 	var page models.WordPressPost
-	if err := json.Unmarshal(resp.Body(), &page); err != nil {
+	if err := c.decodeJSON(resp, &page); err != nil {
 		return nil, fmt.Errorf("failed to parse page response: %w", err)
 	}
 
@@ -910,7 +914,7 @@ func (c *Client) GetMediaByID(id int) (*models.WordPressMedia, error) {
 	}
 
 	var media models.WordPressMedia
-	if err := json.Unmarshal(resp.Body(), &media); err != nil {
+	if err := c.decodeJSON(resp, &media); err != nil {
 		return nil, fmt.Errorf("failed to parse media response: %w", err)
 	}
 
@@ -995,7 +999,7 @@ func (c *Client) getAllContent(endpoint string) ([]models.WordPressPost, error) 
 // do next. Every failure carries what the caller had already fetched, because
 // an export missing one page and saying so beats no export at all (#37).
 func (c *Client) fetchContentPage(endpoint string, page, perPage, fetched int) pageResult {
-	resp, err := c.fetchCollection(endpoint, fmt.Sprintf("page=%d&per_page=%d", page, perPage))
+	resp, err := c.fetchCollection(endpoint, fmt.Sprintf("page=%d&per_page=%d&%s", page, perPage, fieldsOf[models.WordPressPost]()))
 	if err != nil {
 		return pageResult{err: &PartialError{Endpoint: endpoint, Page: page, Fetched: fetched, Err: err}}
 	}
@@ -1031,7 +1035,7 @@ func (c *Client) fetchContentPage(endpoint string, page, perPage, fetched int) p
 	}
 
 	var content []models.WordPressPost
-	if err := json.Unmarshal(resp.Body(), &content); err != nil {
+	if err := c.decodeJSON(resp, &content); err != nil {
 		// A 200 carrying a page rather than a payload is a wall, or a site with
 		// no REST API answering its own home page. Naming which turns a line
 		// about an unexpected '<' into something an operator can act on (#73).
@@ -1043,12 +1047,12 @@ func (c *Client) fetchContentPage(endpoint string, page, perPage, fetched int) p
 		}}
 	}
 
-	if len(content) == 0 {
+	pages := pageCount(resp.Header())
+	if emptyEnds(len(content), pages) {
 		return pageResult{done: true}
 	}
 
-	return pageResult{content: content, total: collectionTotal(resp.Header().Get(totalHeader)),
-		pages: pageCount(resp.Header())}
+	return pageResult{content: content, total: collectionTotal(resp.Header().Get(totalHeader)), pages: pages}
 }
 
 // checkedContent returns a finished walk, or the gap between what it read and
@@ -1123,7 +1127,7 @@ func (c *Client) GetPostsWithCheckpoint(state *checkpoint.State, onProgress Prog
 			c.applyRateLimit()
 		}
 
-		url := fmt.Sprintf("%s/posts?page=%d&per_page=%d", c.baseURL, page, perPage)
+		url := fmt.Sprintf("%s/posts?page=%d&per_page=%d&%s", c.baseURL, page, perPage, fieldsOf[models.WordPressPost]())
 
 		resp, err := c.httpClient.R().Get(url)
 		if err != nil {
@@ -1146,11 +1150,11 @@ func (c *Client) GetPostsWithCheckpoint(state *checkpoint.State, onProgress Prog
 		}
 
 		var content []models.WordPressPost
-		if err := json.Unmarshal(resp.Body(), &content); err != nil {
+		if err := c.decodeJSON(resp, &content); err != nil {
 			return nil, fmt.Errorf("failed to parse posts response: %w", err)
 		}
 
-		if len(content) == 0 {
+		if emptyEnds(len(content), pageCount(resp.Header())) {
 			break
 		}
 
@@ -1211,7 +1215,7 @@ func (c *Client) GetPagesWithCheckpoint(state *checkpoint.State, onProgress Prog
 			c.applyRateLimit()
 		}
 
-		url := fmt.Sprintf("%s/pages?page=%d&per_page=%d", c.baseURL, page, perPage)
+		url := fmt.Sprintf("%s/pages?page=%d&per_page=%d&%s", c.baseURL, page, perPage, fieldsOf[models.WordPressPost]())
 
 		resp, err := c.httpClient.R().Get(url)
 		if err != nil {
@@ -1234,11 +1238,11 @@ func (c *Client) GetPagesWithCheckpoint(state *checkpoint.State, onProgress Prog
 		}
 
 		var content []models.WordPressPost
-		if err := json.Unmarshal(resp.Body(), &content); err != nil {
+		if err := c.decodeJSON(resp, &content); err != nil {
 			return nil, fmt.Errorf("failed to parse pages response: %w", err)
 		}
 
-		if len(content) == 0 {
+		if emptyEnds(len(content), pageCount(resp.Header())) {
 			break
 		}
 
@@ -1320,11 +1324,11 @@ func (c *Client) GetProductsWithCheckpoint(state *checkpoint.State, onProgress P
 		}
 
 		var products []models.WooCommerceProduct
-		if err := json.Unmarshal(resp.Body(), &products); err != nil {
+		if err := c.decodeJSON(resp, &products); err != nil {
 			return allProducts, fmt.Errorf("failed to parse WooCommerce products page %d: %w", page, err)
 		}
 
-		if len(products) == 0 {
+		if emptyEnds(len(products), pageCount(resp.Header())) {
 			break
 		}
 
@@ -1384,7 +1388,7 @@ func (c *Client) GetMediaWithCheckpoint(state *checkpoint.State, onProgress Prog
 			c.applyRateLimit()
 		}
 
-		url := fmt.Sprintf("%s/media?page=%d&per_page=%d", c.baseURL, page, perPage)
+		url := fmt.Sprintf("%s/media?page=%d&per_page=%d&%s", c.baseURL, page, perPage, fieldsOf[models.WordPressMedia]())
 
 		resp, err := c.httpClient.R().Get(url)
 		if err != nil {
@@ -1407,7 +1411,7 @@ func (c *Client) GetMediaWithCheckpoint(state *checkpoint.State, onProgress Prog
 		}
 
 		var media []models.WordPressMedia
-		if err := json.Unmarshal(resp.Body(), &media); err != nil {
+		if err := c.decodeJSON(resp, &media); err != nil {
 			return allMedia, &PartialError{
 				Endpoint: "media",
 				Page:     page,
@@ -1416,7 +1420,7 @@ func (c *Client) GetMediaWithCheckpoint(state *checkpoint.State, onProgress Prog
 			}
 		}
 
-		if len(media) == 0 {
+		if emptyEnds(len(media), pageCount(resp.Header())) {
 			break
 		}
 
