@@ -46,6 +46,14 @@ func fetchComments(client commentReader, cfg *config.Config) []models.WordPressC
 		return nil
 	}
 
+	if cfg.AnonymousComments {
+		// The REST client already left the names on the site; this covers
+		// every other source, which reads them along with the comment.
+		for i := range comments {
+			comments[i].Anonymize()
+		}
+	}
+
 	logf("Found %d comments\n", len(comments))
 
 	return comments

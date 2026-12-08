@@ -53,7 +53,7 @@ The three tools are also installed as standalone binaries, which behave identica
 - 🛍️ **WooCommerce Support**: Detects and exports WooCommerce products automatically
 - 🧩 **Custom Post Types**: Discovers the types a theme or plugin registered (Services, Portfolio, Team, …) and exports their entries alongside pages — no flag needed
 - 🎨 **Theme Palette**: `--assisted-crawl` records the site's own colours (primary/secondary/accent/text/background/link) from its CSS custom properties
-- 💬 **Reader Comments**: Every approved comment, threaded and addressed by page URL, in `comments.json` — skip with `--no-comments`
+- 💬 **Reader Comments**: Every approved comment, threaded and addressed by page URL, in `comments.json` with the commenter's user id — skip with `--no-comments`, or drop the names with `--anonymous-comments`
 - 🧹 **Content Filtering**: Control what to export with `--no-posts`, `--no-pages`, `--no-products`, `--no-custom-types`, `--skip-unaddressable-types` and `--no-comments` flags
 - 🖼️ **Media Download**: Downloads images and videos with content
 - ⚡ **Concurrent Processing**: Fast parallel downloads and processing

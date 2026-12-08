@@ -7,12 +7,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`author_id` in `comments.json`.** Each comment now carries the commenter's
+  WordPress user id, `0` for a guest. It tells the site owner's replies from
+  readers', which a display name cannot. `--local` reads it from the database
+  as well (#92).
+- **`--anonymous-comments`** (config: `anonymous_comments`). Leaves out the
+  commenter's name, URL and avatar and keeps `author_id`. Over REST the three
+  fields are not requested, and the response cache keeps anonymous and
+  attributed walks apart (#92).
+
 ### Fixed
+- **The comment export no longer stops in the middle.** The walk ended at the
+  first page with fewer than 100 comments, or with none. WordPress drops the
+  comments a visitor may not read after it has cut the page, so such pages
+  occur long before the end: on a site with 599,322 comments the export lost
+  about 48,000 of them, with no error. The walk now ends on
+  `X-WP-TotalPages`. A site that sends no such header is read until a short
+  page, as before (#93).
+- **No walk ends on an empty page while the site states more pages.** Posts,
+  pages, custom types, media, categories, tags, users and WooCommerce products
+  stopped at the first empty page, which a fully hidden page produces. They now
+  read on to the stated page count. The storefront product walk no longer ends
+  on a short page when the site states a page count; an empty page still ends
+  it. Whether the storefront API filters after paging was not verified (#93).
+- **Two empty pages in a row are not reported as a site that ignores
+  `?page=`** (#93).
+- **Output printed before the JSON no longer fails the export.** A theme or a
+  plugin that echoes markup while WordPress prepares a response — a JSON-LD
+  `<script>`, a PHP notice — left it in front of the document, and the run
+  ended with `invalid character '<'`. The client now skips markup that is
+  directly followed by a complete JSON document, and says so once, naming the
+  first address. This holds for the CLI and for the MCP tools, which share the
+  client. A page of HTML is still reported as a page, and a truncated answer is
+  still an error (#92).
+- **A response that does not parse names its address and its first 80 bytes**
+  (#92).
+- **`wpexportjson export` prints no usage text after a runtime error.** The
+  page of flags suggested the flags were wrong. A mistyped flag still gets it
+  (#92).
 - **Documentation site: `robots.txt` no longer appears in Google results.**
   `/robots.txt` and `/llms.txt` are now served with `X-Robots-Tag: noindex`, so
   they drop out of search results. Crawlers and agents still read them (#89).
 
 ### Changed
+- **REST walks ask only for the fields they read.** Posts, pages, custom
+  types, media, categories, tags, users and comments are requested with
+  `_fields=…`, listing the fields the export decodes. Responses are smaller,
+  and plugin data the export never kept is no longer computed or sent. The
+  exported files are unchanged. A WordPress older than `_fields` ignores the
+  parameter (#92).
+- **Comments are requested with `orderby=id`** instead of `orderby=date`.
+  Equal dates gave the database no fixed order between requests, so pages
+  could repeat or skip comments. `comments.json` was already sorted by id
+  (#93).
+- **Documentation site: `spagu/ssg` action and generator pinned to v1.9.23**,
+  which carries the fix for `_headers` rules not applied on a Direct Upload
+  project (spagu/ssg#492, #89).
 - **Documentation site: GTM and GA4 slots, still inactive.** `docs-site.yaml`
   now has `gtm_id` and `gtag` set to placeholders. The bundled theme treats an
   ID containing `XXXX` as unset, so the site still loads no tag and needs no

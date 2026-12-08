@@ -140,3 +140,25 @@ func TestFallBackToFeedOnlyWhenThereIsNoAPI(t *testing.T) {
 	fallBackToFeed(healthy, ordinary)
 	assert.False(t, ordinary.FromSitemap)
 }
+
+// TestPrefixedSiteIsToldOnce: a site that prints markup before its REST
+// documents is read, and the run says so one time (#92).
+func TestPrefixedSiteIsToldOnce(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-WP-TotalPages", "1")
+		_, _ = w.Write([]byte(`<script type="application/ld+json">{"a":1}</script>[{"id":1}]`))
+	}))
+	t.Cleanup(server.Close)
+
+	client, err := api.NewClient(&config.Config{URL: server.URL, Timeout: 5})
+	require.NoError(t, err)
+	_, err = client.GetTags()
+	require.NoError(t, err)
+
+	var notices []string
+	noteSiteAPI(client, &notices)
+	noteSiteAPI(client, &notices)
+
+	require.Len(t, notices, 1)
+	assert.Contains(t, notices[0], "before its REST documents")
+}

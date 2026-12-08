@@ -17,6 +17,7 @@ package exportcli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/tradik/wpexporter/internal/api"
@@ -39,15 +40,17 @@ const restRouteNotice = "This site serves its REST API at /?rest_route= rather t
 // REST API. It is called after the collections rather than before them because
 // nothing is probed until a request actually fails.
 func noteSiteAPI(client *api.Client, notices *[]string) {
-	notice := siteAPINotice(client)
-	if notice == "" {
-		return
-	}
+	noteOnce(notices, siteAPINotice(client))
+	// A site that prints output before its REST documents is read all the
+	// same, and told so once (#92).
+	noteOnce(notices, client.PrefixNotice())
+}
 
-	for _, said := range *notices {
-		if said == notice {
-			return
-		}
+// noteOnce records and prints a notice the run has not given yet. An empty
+// notice is none.
+func noteOnce(notices *[]string, notice string) {
+	if notice == "" || slices.Contains(*notices, notice) {
+		return
 	}
 
 	*notices = append(*notices, notice)

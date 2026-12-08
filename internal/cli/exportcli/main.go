@@ -95,6 +95,7 @@ var (
 	noTags                 bool
 	noMenus                bool
 	noComments             bool
+	anonymousComments      bool
 	noInventoryCheck       bool
 	fromSitemap            bool
 	quiet                  bool
@@ -153,6 +154,7 @@ Content Filters:
       --no-tags               Skip tags
       --no-menus              Skip navigation menus
       --no-comments           Skip reader comments
+      --anonymous-comments    Leave commenters' names, URLs and avatars out
       --no-inventory-check    Skip the sitemap/feed completeness check
       --from-sitemap          Recover posts from the feed when the REST API serves none
       --no-media              Skip media downloads
@@ -319,6 +321,8 @@ func init() {
 	exportCmd.Flags().BoolVar(&noTags, "no-tags", false, "skip exporting tags")
 	exportCmd.Flags().BoolVar(&noMenus, "no-menus", false, "skip exporting navigation menus")
 	exportCmd.Flags().BoolVar(&noComments, "no-comments", false, "skip exporting reader comments")
+	exportCmd.Flags().BoolVar(&anonymousComments, "anonymous-comments", false,
+		"leave commenters' names, URLs and avatars out of the export; the user id is kept")
 	exportCmd.Flags().BoolVar(&noInventoryCheck, "no-inventory-check", false,
 		"skip reading the site's sitemap and feed to report what the export did not cover")
 	exportCmd.Flags().BoolVar(&fromSitemap, "from-sitemap", false,
@@ -619,6 +623,9 @@ func applyFlagOverrides(cmd *cobra.Command, cfg *config.Config) error {
 	}
 	if cmd.Flags().Changed("no-comments") {
 		cfg.NoComments = noComments
+	}
+	if cmd.Flags().Changed("anonymous-comments") {
+		cfg.AnonymousComments = anonymousComments
 	}
 	if cmd.Flags().Changed("no-inventory-check") {
 		cfg.NoInventoryCheck = noInventoryCheck
@@ -990,6 +997,8 @@ func fetchMissingFeaturedMedia(
 
 // Execute runs this tool's command tree as a standalone binary.
 func Execute() error {
+	cli.UsageOnlyForUsageErrors(rootCmd)
+
 	return rootCmd.Execute()
 }
 

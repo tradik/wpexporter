@@ -9,8 +9,9 @@ import (
 )
 
 // commentsQuery reads approved reader comments on a batch of documents. The
-// e-mail address, IP and browser of the commenter are never selected.
-const commentsQuery = "SELECT comment_ID, comment_post_ID, comment_parent, comment_author, comment_author_url, " +
+// e-mail address, IP and browser of the commenter are never selected. user_id
+// is the commenter's account, 0 for a guest.
+const commentsQuery = "SELECT comment_ID, comment_post_ID, comment_parent, user_id, comment_author, comment_author_url, " +
 	"comment_date, comment_date_gmt, comment_content FROM {comments} " +
 	"WHERE comment_approved = '1' AND comment_type IN ('', 'comment') AND comment_post_ID IN (?) ORDER BY comment_ID"
 
@@ -35,7 +36,7 @@ func (s *Source) GetComments() ([]models.WordPressComment, error) {
 		err := s.q.each(func(r *sql.Rows) error {
 			var c models.WordPressComment
 			var date, dateGMT, content string
-			if err := r.Scan(&c.ID, &c.Post, &c.Parent, &c.Author, &c.AuthorURL, &date, &dateGMT, &content); err != nil {
+			if err := r.Scan(&c.ID, &c.Post, &c.Parent, &c.AuthorID, &c.Author, &c.AuthorURL, &date, &dateGMT, &content); err != nil {
 				return err
 			}
 			c.Date, c.DateGMT = wpTime(date, ""), wpTime(dateGMT, date)

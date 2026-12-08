@@ -1294,3 +1294,18 @@ func TestWordPressPostWithSEO(t *testing.T) {
 		t.Errorf("WordPressPost SEO.OGImage = %s", post.SEO.OGImage)
 	}
 }
+
+// Anonymize drops what names a commenter and keeps the account id (#92).
+func TestCommentAnonymize(t *testing.T) {
+	comment := WordPressComment{ID: 5, AuthorID: 3, Author: "Jan", AuthorURL: "https://jan.test",
+		AuthorAvatar: "https://g.test/96", Content: "<p>x</p>"}
+
+	comment.Anonymize()
+
+	if comment.Author != "" || comment.AuthorURL != "" || comment.AuthorAvatar != "" {
+		t.Fatalf("identity survived: %+v", comment)
+	}
+	if comment.AuthorID != 3 || comment.Content != "<p>x</p>" || comment.ID != 5 {
+		t.Fatalf("more than the identity was removed: %+v", comment)
+	}
+}

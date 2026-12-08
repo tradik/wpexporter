@@ -119,6 +119,7 @@ type Config struct {
 	NoTags            bool     `mapstructure:"no_tags" json:"no_tags"`                                   // Skip exporting tags
 	NoMenus           bool     `mapstructure:"no_menus" json:"no_menus"`                                 // Skip exporting navigation menus
 	NoComments        bool     `mapstructure:"no_comments" json:"no_comments"`                           // Skip exporting reader comments (#35)
+	AnonymousComments bool     `mapstructure:"anonymous_comments" json:"anonymous_comments"`             // Comments without names, URLs, avatars (#92)
 	NoInventoryCheck  bool     `mapstructure:"no_inventory_check" json:"no_inventory_check"`             // Skip the sitemap/feed check (#40)
 	FromSitemap       bool     `mapstructure:"from_sitemap" json:"from_sitemap"`                         // Recover posts from the feed (#40)
 	Quiet             bool     `mapstructure:"quiet" json:"quiet"`                                       // Suppress all output
@@ -270,6 +271,42 @@ func DefaultConfig() *Config {
 	}
 }
 
+// envKeys are the settings an environment variable may set. Each is read from
+// WPEXPORT_ followed by the key in upper case: url from WPEXPORT_URL.
+var envKeys = []string{
+	"url",
+	"output",
+	"format",
+	"brute_force",
+	"max_id",
+	"download_media",
+	"relevant_media_only",
+	"path_filter",
+	"assisted_crawl",
+	"concurrent",
+	"timeout",
+	"retries",
+	"user_agent",
+	"verbose",
+	"rate_limit",
+	"resume",
+	"crawl_content",
+	"skip_empty_content",
+	"flat_html",
+	"basic_html",
+	"keep_original_urls",
+	"no_tags",
+	"no_ids",
+	"exclude_tags",
+	"exclude_media_types",
+	"preserve_classes",
+	"preserve_ids",
+	"cache",
+	"cache_ttl",
+	"cache_dir",
+	"cache_clear",
+}
+
 // LoadConfig loads configuration from file and environment variables
 func LoadConfig(configFile string) (*Config, error) {
 	config := DefaultConfig()
@@ -286,98 +323,10 @@ func LoadConfig(configFile string) (*Config, error) {
 	viper.AutomaticEnv()
 
 	// Bind environment variables
-	if err := viper.BindEnv("url", "WPEXPORT_URL"); err != nil {
-		return nil, fmt.Errorf("failed to bind url environment variable: %w", err)
-	}
-	if err := viper.BindEnv("output", "WPEXPORT_OUTPUT"); err != nil {
-		return nil, fmt.Errorf("failed to bind output environment variable: %w", err)
-	}
-	if err := viper.BindEnv("format", "WPEXPORT_FORMAT"); err != nil {
-		return nil, fmt.Errorf("failed to bind format environment variable: %w", err)
-	}
-	if err := viper.BindEnv("brute_force", "WPEXPORT_BRUTE_FORCE"); err != nil {
-		return nil, fmt.Errorf("failed to bind brute_force environment variable: %w", err)
-	}
-	if err := viper.BindEnv("max_id", "WPEXPORT_MAX_ID"); err != nil {
-		return nil, fmt.Errorf("failed to bind max_id environment variable: %w", err)
-	}
-	if err := viper.BindEnv("download_media", "WPEXPORT_DOWNLOAD_MEDIA"); err != nil {
-		return nil, fmt.Errorf("failed to bind download_media environment variable: %w", err)
-	}
-	if err := viper.BindEnv("relevant_media_only", "WPEXPORT_RELEVANT_MEDIA_ONLY"); err != nil {
-		return nil, fmt.Errorf("failed to bind relevant_media_only environment variable: %w", err)
-	}
-	if err := viper.BindEnv("path_filter", "WPEXPORT_PATH_FILTER"); err != nil {
-		return nil, fmt.Errorf("failed to bind path_filter environment variable: %w", err)
-	}
-	if err := viper.BindEnv("assisted_crawl", "WPEXPORT_ASSISTED_CRAWL"); err != nil {
-		return nil, fmt.Errorf("failed to bind assisted_crawl environment variable: %w", err)
-	}
-	if err := viper.BindEnv("concurrent", "WPEXPORT_CONCURRENT"); err != nil {
-		return nil, fmt.Errorf("failed to bind concurrent environment variable: %w", err)
-	}
-	if err := viper.BindEnv("timeout", "WPEXPORT_TIMEOUT"); err != nil {
-		return nil, fmt.Errorf("failed to bind timeout environment variable: %w", err)
-	}
-	if err := viper.BindEnv("retries", "WPEXPORT_RETRIES"); err != nil {
-		return nil, fmt.Errorf("failed to bind retries environment variable: %w", err)
-	}
-	if err := viper.BindEnv("user_agent", "WPEXPORT_USER_AGENT"); err != nil {
-		return nil, fmt.Errorf("failed to bind user_agent environment variable: %w", err)
-	}
-	if err := viper.BindEnv("verbose", "WPEXPORT_VERBOSE"); err != nil {
-		return nil, fmt.Errorf("failed to bind verbose environment variable: %w", err)
-	}
-	if err := viper.BindEnv("rate_limit", "WPEXPORT_RATE_LIMIT"); err != nil {
-		return nil, fmt.Errorf("failed to bind rate_limit environment variable: %w", err)
-	}
-	if err := viper.BindEnv("resume", "WPEXPORT_RESUME"); err != nil {
-		return nil, fmt.Errorf("failed to bind resume environment variable: %w", err)
-	}
-	if err := viper.BindEnv("crawl_content", "WPEXPORT_CRAWL_CONTENT"); err != nil {
-		return nil, fmt.Errorf("failed to bind crawl_content environment variable: %w", err)
-	}
-	if err := viper.BindEnv("skip_empty_content", "WPEXPORT_SKIP_EMPTY_CONTENT"); err != nil {
-		return nil, fmt.Errorf("failed to bind skip_empty_content environment variable: %w", err)
-	}
-	if err := viper.BindEnv("flat_html", "WPEXPORT_FLAT_HTML"); err != nil {
-		return nil, fmt.Errorf("failed to bind flat_html environment variable: %w", err)
-	}
-	if err := viper.BindEnv("basic_html", "WPEXPORT_BASIC_HTML"); err != nil {
-		return nil, fmt.Errorf("failed to bind basic_html environment variable: %w", err)
-	}
-	if err := viper.BindEnv("keep_original_urls", "WPEXPORT_KEEP_ORIGINAL_URLS"); err != nil {
-		return nil, fmt.Errorf("failed to bind keep_original_urls environment variable: %w", err)
-	}
-	if err := viper.BindEnv("no_tags", "WPEXPORT_NO_TAGS"); err != nil {
-		return nil, fmt.Errorf("failed to bind no_tags environment variable: %w", err)
-	}
-	if err := viper.BindEnv("no_ids", "WPEXPORT_NO_IDS"); err != nil {
-		return nil, fmt.Errorf("failed to bind no_ids environment variable: %w", err)
-	}
-	if err := viper.BindEnv("exclude_tags", "WPEXPORT_EXCLUDE_TAGS"); err != nil {
-		return nil, fmt.Errorf("failed to bind exclude_tags environment variable: %w", err)
-	}
-	if err := viper.BindEnv("exclude_media_types", "WPEXPORT_EXCLUDE_MEDIA_TYPES"); err != nil {
-		return nil, fmt.Errorf("failed to bind exclude_media_types environment variable: %w", err)
-	}
-	if err := viper.BindEnv("preserve_classes", "WPEXPORT_PRESERVE_CLASSES"); err != nil {
-		return nil, fmt.Errorf("failed to bind preserve_classes environment variable: %w", err)
-	}
-	if err := viper.BindEnv("preserve_ids", "WPEXPORT_PRESERVE_IDS"); err != nil {
-		return nil, fmt.Errorf("failed to bind preserve_ids environment variable: %w", err)
-	}
-	if err := viper.BindEnv("cache", "WPEXPORT_CACHE"); err != nil {
-		return nil, fmt.Errorf("failed to bind cache environment variable: %w", err)
-	}
-	if err := viper.BindEnv("cache_ttl", "WPEXPORT_CACHE_TTL"); err != nil {
-		return nil, fmt.Errorf("failed to bind cache_ttl environment variable: %w", err)
-	}
-	if err := viper.BindEnv("cache_dir", "WPEXPORT_CACHE_DIR"); err != nil {
-		return nil, fmt.Errorf("failed to bind cache_dir environment variable: %w", err)
-	}
-	if err := viper.BindEnv("cache_clear", "WPEXPORT_CACHE_CLEAR"); err != nil {
-		return nil, fmt.Errorf("failed to bind cache_clear environment variable: %w", err)
+	for _, key := range envKeys {
+		if err := viper.BindEnv(key, "WPEXPORT_"+strings.ToUpper(key)); err != nil {
+			return nil, fmt.Errorf("failed to bind %s environment variable: %w", key, err)
+		}
 	}
 
 	// Load config file if specified

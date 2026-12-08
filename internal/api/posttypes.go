@@ -80,7 +80,7 @@ func (c *Client) GetPostTypes() ([]PostType, error) {
 	// the document used to drop every type on the site, which is the difference
 	// between "one type could not be read" and no custom content at all (#53).
 	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(resp.Body(), &raw); err != nil {
+	if err := c.decodeJSON(resp, &raw); err != nil {
 		return nil, fmt.Errorf("failed to parse post types: %w", err)
 	}
 

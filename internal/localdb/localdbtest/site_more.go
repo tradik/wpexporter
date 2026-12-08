@@ -27,10 +27,10 @@ func expectPeople(mock sqlmock.Sqlmock) {
 		WillReturnRows(rows([]string{"user_id", "meta_value"}, []any{1, "Wrote the first program."}))
 
 	mock.ExpectQuery("FROM " + p + "comments").WillReturnRows(rows(
-		[]string{"comment_ID", "comment_post_ID", "comment_parent", "comment_author", "comment_author_url",
+		[]string{"comment_ID", "comment_post_ID", "comment_parent", "user_id", "comment_author", "comment_author_url",
 			"comment_date", "comment_date_gmt", "comment_content"},
-		[]any{100, 1, 0, "Reader", "", "2024-05-08 10:00:00", "2024-05-08 08:00:00", "Nice post\nreally"},
-		[]any{101, 1, 100, "Ada Lovelace", "https://ada.example", "2024-05-08 11:00:00", "2024-05-08 09:00:00", "Thanks"}))
+		[]any{100, 1, 0, 0, "Reader", "", "2024-05-08 10:00:00", "2024-05-08 08:00:00", "Nice post\nreally"},
+		[]any{101, 1, 100, 1, "Ada Lovelace", "https://ada.example", "2024-05-08 11:00:00", "2024-05-08 09:00:00", "Thanks"}))
 }
 
 // expectMenus registers one menu with four items, one of them pointing at an

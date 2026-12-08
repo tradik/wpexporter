@@ -66,6 +66,11 @@ no_menus: false
 # only), into comments.json addressed by the page URL each belongs to.
 no_comments: false
 
+# Leave out what says who a commenter is: the name, the URL and the avatar. The
+# WordPress user id (author_id, 0 for a guest) is kept. Over REST the three
+# fields are not requested at all.
+anonymous_comments: false
+
 # Number of concurrent downloads
 concurrent: 5
 

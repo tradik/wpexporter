@@ -21,6 +21,7 @@ They leave the export as one `comments.json` beside `metadata.json`:
       "post": 812,
       "parent": 0,
       "post_url": "/blog/wms-implementation-pitfalls/",
+      "author_id": 0,
       "author": "Jan Kowalski",
       "author_url": "https://example.org",
       "author_avatar": "https://secure.gravatar.com/avatar/…?s=96",
@@ -44,6 +45,37 @@ Two things make the file portable:
   falls back to its own permalink with the `#comment-N` anchor trimmed off.
 - **Creation order.** Comments are sorted by id, so a reply never precedes the comment it
   answers when a target system replays them into a table with a parent reference.
+
+- **`author_id`, not just `author`.** It is the commenter's WordPress user id, `0` for a
+  guest. A display name changes and a reader can type anybody's, so the id is what tells
+  the site owner's replies from readers'.
+
+## Without the commenters' names
+
+`--anonymous-comments` (config: `anonymous_comments: true`) leaves out what says who a
+commenter is: `author` is empty, and `author_url` and `author_avatar` are absent.
+`author_id` stays. Over REST the three fields are not requested at all, so the names never
+leave the site, and the response cache keeps anonymous and attributed walks apart. With
+`--local` the names are read from the database row and dropped before anything is written.
+The comment's own text is not touched: a name a reader typed into the body stays there.
+
+## Reading every page
+
+WordPress cuts a page of comments first and only then drops the ones a visitor may not
+read — comments on private, password-protected or trashed posts. `X-WP-TotalPages` still
+counts them. So a page can arrive with 91 comments instead of 100, or with none, while
+thousands of pages follow. The walk therefore ends on the page count the site states, not
+on the first short page; only a site that states no page count is read until a short page.
+
+Comments are requested with `orderby=id`. Comments imported in bulk often share a date,
+and with equal sort keys the database may order them differently on each request, so pages
+could repeat some comments and skip others.
+
+`--limit` and `--limit-posts` do not bound the comment walk: over REST every comment of
+the site is read, whatever number of posts the run keeps. On a site with hundreds of
+thousands of comments, add `--no-comments` to a preview.
+
+## When the route is closed
 
 A site with the REST route switched off or gated **prints a note and carries on** —
 `--no-comments` skips the attempt entirely. The two cases read differently, because

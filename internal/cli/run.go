@@ -6,7 +6,22 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"github.com/spf13/cobra"
 )
+
+// UsageOnlyForUsageErrors keeps the usage text for the mistakes it answers.
+//
+// Cobra prints it after every error a command returns, so a run that failed
+// against the site — a refused request, an unreadable response — ended with a
+// page of flags, as if the flags had been wrong (#92). The hook runs once the
+// flags and the arguments have been accepted, so a mistyped flag still gets its
+// usage text and a failed run gets only its error.
+func UsageOnlyForUsageErrors(root *cobra.Command) {
+	root.PersistentPreRun = func(cmd *cobra.Command, _ []string) {
+		cmd.SilenceUsage = true
+	}
+}
 
 // Main runs a command tree and applies the toolkit's exit convention: the error
 // goes to stderr, the status is 1.
